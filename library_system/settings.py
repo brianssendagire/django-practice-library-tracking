@@ -1,5 +1,7 @@
 import os
 from pathlib import Path
+
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -25,7 +27,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     # Local apps
-    'library', 
+    'library',
 ]
 
 MIDDLEWARE = [
@@ -87,7 +89,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # Internationalization
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'Africa/Kampala'
 USE_I18N = True
 USE_TZ = True
 
@@ -115,3 +117,14 @@ CELERY_RESULT_SERIALIZER = 'json'
 # Email Configuration
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'  # For development
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'admin@library.com')
+
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # Prevent workers from hoarding tasks, for longer running tasks
+
+CELERY_TASK_ACKS_LATE = True  # By default, a worker acknowledges a task after it is finished
+
+CELERY_BEAT_SCHEDULE = {
+    'schedule-overdue-loans-daily': {
+        'task': 'library.tasks.schedule_overdue_loans',
+        'schedule': crontab(hour="9", minute="30"),  # daily at 9:30am
+    },
+}

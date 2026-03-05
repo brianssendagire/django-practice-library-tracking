@@ -2,10 +2,12 @@ from rest_framework import serializers
 from .models import Author, Book, Member, Loan
 from django.contrib.auth.models import User
 
+
 class AuthorSerializer(serializers.ModelSerializer):
     class Meta:
         model = Author
         fields = '__all__'
+
 
 class BookSerializer(serializers.ModelSerializer):
     author = AuthorSerializer(read_only=True)
@@ -17,10 +19,12 @@ class BookSerializer(serializers.ModelSerializer):
         model = Book
         fields = ['id', 'title', 'author', 'author_id', 'isbn', 'genre', 'available_copies']
 
+
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['id', 'username', 'email']
+
 
 class MemberSerializer(serializers.ModelSerializer):
     user = UserSerializer(read_only=True)
@@ -31,6 +35,7 @@ class MemberSerializer(serializers.ModelSerializer):
     class Meta:
         model = Member
         fields = ['id', 'user', 'user_id', 'membership_date']
+
 
 class LoanSerializer(serializers.ModelSerializer):
     book = BookSerializer(read_only=True)
@@ -45,3 +50,11 @@ class LoanSerializer(serializers.ModelSerializer):
     class Meta:
         model = Loan
         fields = ['id', 'book', 'book_id', 'member', 'member_id', 'loan_date', 'return_date', 'is_returned']
+
+
+class ExtendedLoanSerializer(LoanSerializer):
+    book_title = serializers.CharField(source='book.title', read_only=True)
+    member_username = serializers.CharField(source='member.user.username', read_only=True)
+
+    class Meta(LoanSerializer.Meta):
+        fields = LoanSerializer.Meta.fields + ['book_title', 'member_username']

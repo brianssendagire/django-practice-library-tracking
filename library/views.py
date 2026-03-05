@@ -1,7 +1,8 @@
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 
-from .loan_service import LoanService
+from .exceptions import LoanAlreadyExists, LoanLimitExceeded, BookNotAvailable
+from .loan_service import LoanService, BookService
 from .models import Author, Book, Member, Loan
 from .pagination import CustomPagination
 from .serializers import AuthorSerializer, BookSerializer, MemberSerializer, LoanSerializer
@@ -18,22 +19,32 @@ class AuthorViewSet(viewsets.ModelViewSet):
 class BookViewSet(viewsets.ModelViewSet):
     queryset = Book.objects.all()
     serializer_class = BookSerializer
+    pagination_class = CustomPagination
 
     @action(detail=True, methods=['post'])
     def loan(self, request, pk=None):
         book = self.get_object()
-        if book.available_copies < 1:
-            return Response({'error': 'No available copies.'}, status=status.HTTP_400_BAD_REQUEST)
         member_id = request.data.get('member_id')
+        if not member_id:
+            return Response(
+                {"error": "member_id is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        service = BookService(book_id=pk)
+
         try:
-            member = Member.objects.get(id=member_id)
+            loan = service.borrow_book(member_id)
+            send_loan_notification.delay(loan.id)
+
+            return Response(
+                {"status": "Book loaned successfully."},
+                status=status.HTTP_201_CREATED
+            )
         except Member.DoesNotExist:
             return Response({'error': 'Member does not exist.'}, status=status.HTTP_400_BAD_REQUEST)
-        loan = Loan.objects.create(book=book, member=member)
-        book.available_copies -= 1
-        book.save()
-        send_loan_notification.delay(loan.id)
-        return Response({'status': 'Book loaned successfully.'}, status=status.HTTP_201_CREATED)
+        except (BookNotAvailable, LoanLimitExceeded, LoanAlreadyExists) as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['post'])
     def return_book(self, request, pk=None):

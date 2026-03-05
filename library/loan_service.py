@@ -42,7 +42,9 @@ class BookService:
 
             # Decrement available copies safely using F() expression
             book.available_copies = F('available_copies') - 1
-            book.save()
+            book.save(update_fields=['available_copies'])
+
+            loan.refresh_from_db()
 
         return loan
 
